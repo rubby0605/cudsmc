@@ -13,20 +13,20 @@ static inline int grid_index(int ht, int td, int fd, int ftd, int ffd) {
 }
 
 /* Convert spherical coords to grid indices (0-based) */
-void grid_spherical_to_index(double thi, double fi, int ftd, int ffd,
+void grid_spherical_to_index(float thi, float fi, int ftd, int ffd,
                              int *td, int *fd);
 
 /* Compute cell volumes for uniform height grid */
-void grid_compute_volume_uniform(SphericalGrid *g, double Radii, double unih);
+void grid_compute_volume_uniform(SphericalGrid *g, float Radii, float unih);
 
 /* Compute cell volumes for exponential height grid */
-void grid_compute_volume_exp(SphericalGrid *g, double Radii, double unih,
-                             double alpha2);
+void grid_compute_volume_exp(SphericalGrid *g, float Radii, float unih,
+                             float alpha2);
 
 /* Get height for exponential grid (returns radius at top of cell) */
-double grid_exp_height(int ht, double alpha2, double unih, double Radii);
+float grid_exp_height(int ht, float alpha2, float unih, float Radii);
 
 /* Convert radius to exponential grid height index (0-based) */
-int grid_exp_ht_index(double Ri, double Radii, double unih, double alpha2);
+int grid_exp_ht_index(float Ri, float Radii, float unih, float alpha2);
 
 #endif /* GRID_H */

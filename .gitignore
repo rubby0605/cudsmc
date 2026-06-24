@@ -1,0 +1,22 @@
+# --- CMake 生成物 ---
+/build/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+
+# --- 編譯產物 ---
+*.o
+*.a
+*.so
+*.out
+
+# --- 根目錄執行檔 ---
+/dsmc_suite
+/test_verlet
+
+# --- 編輯器 / 作業系統殘留 ---
+*.swp
+.*.swp
+*~
+.DS_Store
+._*

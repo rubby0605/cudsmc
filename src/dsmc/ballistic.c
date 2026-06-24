@@ -26,17 +26,17 @@
  */
 
 /* Convert position to spherical angles using atan2 (fixed quadrant) */
-static void pos_to_angles(Vec3 s, double Ri, double *thi, double *fi) {
-    *thi = asin(s.z / Ri);
-    *fi = atan2(s.x, s.y);
-    if (*fi < 0) *fi += 2.0 * M_PI;
+static void pos_to_angles(Vec3 s, float Ri, float *thi, float *fi) {
+    *thi = asinf(s.z / Ri);
+    *fi = atan2f(s.x, s.y);
+    if (*fi < 0) *fi += 2.0f * M_PIf;
 }
 
 void run_ballistic(int totaln, const char *temp_file, const char *output_prefix,
                    int nthreads) {
     /* Read temperature */
     int ftd, ffd;
-    double *T_surface = read_temperature_dat(temp_file, &ftd, &ffd);
+    float *T_surface = read_temperature_dat(temp_file, &ftd, &ffd);
     if (!T_surface) {
         fprintf(stderr, "Failed to read temperature file\n");
         return;
@@ -53,15 +53,15 @@ void run_ballistic(int totaln, const char *temp_file, const char *output_prefix,
     params.mmass = CONST_MMASS_H2O;
     params.mole = CONST_MOLE;
     params.Radii = CONST_R_CERES;
-    params.ve = sqrt(2.0 * params.G * params.M / params.Radii);
+    params.ve = sqrtf(2.0f * params.G * params.M / params.Radii);
     params.lifetime = CONST_LIFETIME;
     params.P = CONST_P_CERES;
-    params.alpha = 0.5;
-    params.dt_step = 5.0;
+    params.alpha = 0.5f;
+    params.dt_step = 5.0f;
     params.dt_rot = params.P / ffd;
     params.use_exp_grid = 0;
-    params.unih = params.Radii * 0.1;
-    params.alpha2 = 0.0;
+    params.unih = params.Radii * 0.1f;
+    params.alpha2 = 0.0f;
 
     int hd = 100;
     params.max_height = params.unih * hd + params.Radii;
@@ -75,19 +75,19 @@ void run_ballistic(int totaln, const char *temp_file, const char *output_prefix,
 
     /* Velocity record for collision model (phase 2) */
     int max_v_records = 100 * ftd * hd;
-    double *v_record = calloc(max_v_records * 3, sizeof(double));
+    float *v_record = calloc(max_v_records * 3, sizeof(float));
     int *v_td = calloc(max_v_records, sizeof(int));
     int *v_fd = calloc(max_v_records, sizeof(int));
     int *v_ht = calloc(max_v_records, sizeof(int));
     int *count_nn = calloc((size_t)ftd * hd, sizeof(int));
 
     /* ttime output: [5][totaln] */
-    double *ttime = calloc(5 * totaln, sizeof(double));
+    float *ttime = calloc(5 * totaln, sizeof(float));
 
     int total_records = 0;
     int total_escaped = 0;
 
-    double h = params.dt_step;
+    float h = params.dt_step;
 
     printf("Starting ballistic simulation: %d particles\n", totaln);
     printf("  ftd=%d, ffd=%d, hd=%d\n", ftd, ffd, hd);
@@ -102,43 +102,43 @@ void run_ballistic(int totaln, const char *temp_file, const char *output_prefix,
         for (int n = 0; n < totaln; n++) {
             int ou = 0;
             int rot = 0;
-            double time = 0.0;
-            double W = 1.0;
-            double solar_time = 0.0;
-            double flight_time = 0.0;
-            double del_time = 0.0;
+            float time = 0.0f;
+            float W = 1.0f;
+            float solar_time = 0.0f;
+            float flight_time = 0.0f;
+            float del_time = 0.0f;
 
             /* Random initial position on surface */
-            double thi = (double)rand_r(&seed) / RAND_MAX * M_PI - M_PI / 2.0;
-            double fi = (double)rand_r(&seed) / RAND_MAX * 2.0 * M_PI;
+            float thi = (float)rand_r(&seed) / RAND_MAX * M_PIf - M_PIf / 2.0f;
+            float fi = (float)rand_r(&seed) / RAND_MAX * 2.0f * M_PIf;
             Vec3 s = {
-                params.Radii * cos(thi) * sin(fi),
-                params.Radii * cos(thi) * cos(fi),
-                params.Radii * sin(thi)
+                params.Radii * cosf(thi) * sinf(fi),
+                params.Radii * cosf(thi) * cosf(fi),
+                params.Radii * sinf(thi)
             };
 
             ttime[0 * totaln + n] = thi;
 
             Vec3 v = {0, 0, 0};
 
-            while (W >= 0.01) {
-                double KF = 2.0 * M_PI * params.Radii * fabs(cos(thi)) / params.P;
+            while (W >= 0.01f) {
+                float KF = 2.0f * M_PIf * params.Radii * fabsf(cosf(thi)) / params.P;
                 int td, fd;
                 grid_spherical_to_index(thi, fi, ftd, ffd, &td, &fd);
 
-                double local_T = T_surface[td * ffd + fd];
+                float local_T = T_surface[td * ffd + fd];
 
                 /* Frozen on cold surface: wait for rotation */
-                if (local_T < 100.0) {
+                if (local_T < 100.0f) {
                     int found_warm = 0;
                     for (int add = 0; add < ffd; add++) {
                         rot++;
                         time += params.dt_rot;
 
                         int check_fd = (fd + add + 1) % ffd;
-                        if (T_surface[td * ffd + check_fd] >= 100.0) {
+                        if (T_surface[td * ffd + check_fd] >= 100.0f) {
                             fd = check_fd;
-                            fi = (fd + 0.5) / ffd * 2.0 * M_PI;
+                            fi = (fd + 0.5f) / ffd * 2.0f * M_PIf;
                             found_warm = 1;
                             break;
                         }
@@ -153,27 +153,27 @@ void run_ballistic(int totaln, const char *temp_file, const char *output_prefix,
                 }
 
                 /* Sample velocity from MB distribution */
-                double vr = velocity_sample(&vt, local_T, &seed);
-                double v_old_sq = v.x * v.x + v.y * v.y + v.z * v.z;
-                double vout = velocity_sticking(vr, v_old_sq, params.alpha);
+                float vr = velocity_sample(&vt, local_T, &seed);
+                float v_old_sq = v.x * v.x + v.y * v.y + v.z * v.z;
+                float vout = velocity_sticking(vr, v_old_sq, params.alpha);
 
                 /* Random launch direction */
-                double flyd = (double)rand_r(&seed) / RAND_MAX * M_PI + thi - M_PI / 2.0;
-                double xi = (double)rand_r(&seed) / RAND_MAX * M_PI + fi - M_PI / 2.0;
+                float flyd = (float)rand_r(&seed) / RAND_MAX * M_PIf + thi - M_PIf / 2.0f;
+                float xi = (float)rand_r(&seed) / RAND_MAX * M_PIf + fi - M_PIf / 2.0f;
 
-                v.x = cos(flyd) * sin(xi) * vout;
-                v.y = cos(flyd) * cos(xi) * vout;
-                v.z = sin(flyd) * vout;
+                v.x = cosf(flyd) * sinf(xi) * vout;
+                v.y = cosf(flyd) * cosf(xi) * vout;
+                v.z = sinf(flyd) * vout;
 
                 /* Add rotational velocity */
-                v.x += KF * sin(fi + M_PI / 2.0);
-                v.y += KF * cos(fi + M_PI / 2.0);
+                v.x += KF * sinf(fi + M_PIf / 2.0f);
+                v.y += KF * cosf(fi + M_PIf / 2.0f);
 
                 /* Check escape */
                 if (vec3_len(v) >= params.ve) { ou = 1; break; }
 
                 /* Initialize Verlet */
-                double Ri = vec3_len(s);
+                float Ri = vec3_len(s);
                 Vec3 oa = {
                     params.G * params.M * s.x / (Ri * Ri * Ri),
                     params.G * params.M * s.y / (Ri * Ri * Ri),
@@ -189,7 +189,7 @@ void run_ballistic(int totaln, const char *temp_file, const char *output_prefix,
                     flight_time += h;
                     time += h;
 
-                    double ds;
+                    float ds;
                     VerletStatus status = verlet_step(&p, &params, h, &oa, &ds);
 
                     if (status == VERLET_LANDED) break;
@@ -201,14 +201,14 @@ void run_ballistic(int totaln, const char *temp_file, const char *output_prefix,
 
                     /* Photodissociation on dayside */
                     if (fd < ffd / 2) {
-                        W *= exp(-h / params.lifetime);
+                        W *= expf(-h / params.lifetime);
                         solar_time += h;
                     }
 
                     if (ii == 0) continue;
 
                     /* Height index */
-                    int ht = (int)ceil((Ri - params.Radii) / params.unih) - 1;
+                    int ht = (int)ceilf((Ri - params.Radii) / params.unih) - 1;
                     if (ht < 0) ht = 0;
                     if (ht >= hd) continue;
 
@@ -251,8 +251,8 @@ void run_ballistic(int totaln, const char *temp_file, const char *output_prefix,
                 /* Polar deposit */
                 if (td <= 1 || td >= ftd - 2) {
                     #pragma omp atomic
-                    grid->horizon[td * ffd + fd] += 0.05 * W;
-                    W *= 0.95;
+                    grid->horizon[td * ffd + fd] += 0.05f * W;
+                    W *= 0.95f;
                 }
 
                 /* Rotation accounting */

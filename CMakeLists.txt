@@ -1,7 +1,10 @@
 cmake_minimum_required(VERSION 3.12)
-project(dsmc_suite C)
+project(dsmc_suite C CXX)
 
 set(CMAKE_C_STANDARD 11)
+
+# Option: use CUDA ray tracer instead of Embree
+option(USE_CUDA "Use CUDA GPU ray tracer instead of Embree" OFF)
 
 # Optimization flags
 set(CMAKE_C_FLAGS_RELEASE "-O3 -Wall -Wextra -Wno-unused-parameter")
@@ -37,30 +40,8 @@ else()
     find_package(OpenMP REQUIRED)
 endif()
 
-# Embree ray tracing (brew install embree)
-if(APPLE)
-    execute_process(
-        COMMAND brew --prefix embree
-        OUTPUT_VARIABLE EMBREE_PREFIX
-        OUTPUT_STRIP_TRAILING_WHITESPACE
-        ERROR_QUIET
-    )
-    if(EMBREE_PREFIX)
-        message(STATUS "Found Homebrew Embree at: ${EMBREE_PREFIX}")
-        set(EMBREE_INCLUDE_DIR "${EMBREE_PREFIX}/include")
-        set(EMBREE_LIBRARY "${EMBREE_PREFIX}/lib/libembree4.dylib")
-    else()
-        message(FATAL_ERROR "Embree not found. Install with: brew install embree")
-    endif()
-else()
-    find_package(embree 4 REQUIRED)
-    set(EMBREE_INCLUDE_DIR ${embree_INCLUDE_DIRS})
-    set(EMBREE_LIBRARY embree)
-endif()
-
 # Include dirs
 include_directories(${PROJECT_SOURCE_DIR}/include)
-include_directories(${EMBREE_INCLUDE_DIR})
 
 # Math library
 find_library(MATH_LIBRARY m)
@@ -79,15 +60,64 @@ if(MATH_LIBRARY)
     target_link_libraries(dsmc_common PUBLIC ${MATH_LIBRARY})
 endif()
 
-# Main executable
-add_executable(dsmc_suite
-    src/main.c
-    src/dsmc/ballistic.c
-    src/dsmc/advanced.c
-    src/raytracer/shadow_maker.c
-    src/thermal/thermal_model.c
-)
-target_link_libraries(dsmc_suite PRIVATE dsmc_common ${EMBREE_LIBRARY})
+# Ray tracer backend selection
+if(USE_CUDA)
+    # ── CUDA backend ──
+    enable_language(CUDA)
+    set(CMAKE_CUDA_STANDARD 11)
+    set(CMAKE_CUDA_ARCHITECTURES "60;61;70;75;80;86" CACHE STRING "CUDA architectures")
+
+    message(STATUS "Building with CUDA ray tracer (GPU)")
+    message(STATUS "  CUDA architectures: ${CMAKE_CUDA_ARCHITECTURES}")
+
+    # Main executable with CUDA
+    add_executable(dsmc_suite
+        src/main.c
+        src/dsmc/ballistic.c
+        src/dsmc/advanced.c
+        src/raytracer/cushadow_maker.cu
+        src/thermal/thermal_model.c
+    )
+    set_target_properties(dsmc_suite PROPERTIES
+        CUDA_SEPARABLE_COMPILATION ON
+        LINKER_LANGUAGE CUDA
+    )
+    target_link_libraries(dsmc_suite PRIVATE dsmc_common)
+
+else()
+    # ── Embree backend (CPU) ──
+    if(APPLE)
+        execute_process(
+            COMMAND brew --prefix embree
+            OUTPUT_VARIABLE EMBREE_PREFIX
+            OUTPUT_STRIP_TRAILING_WHITESPACE
+            ERROR_QUIET
+        )
+        if(EMBREE_PREFIX)
+            message(STATUS "Found Homebrew Embree at: ${EMBREE_PREFIX}")
+            set(EMBREE_INCLUDE_DIR "${EMBREE_PREFIX}/include")
+            set(EMBREE_LIBRARY "${EMBREE_PREFIX}/lib/libembree4.dylib")
+        else()
+            message(FATAL_ERROR "Embree not found. Install with: brew install embree")
+        endif()
+    else()
+        find_package(embree 4 REQUIRED)
+        set(EMBREE_INCLUDE_DIR ${embree_INCLUDE_DIRS})
+        set(EMBREE_LIBRARY embree)
+    endif()
+
+    include_directories(${EMBREE_INCLUDE_DIR})
+    message(STATUS "Building with Embree ray tracer (CPU)")
+
+    add_executable(dsmc_suite
+        src/main.c
+        src/dsmc/ballistic.c
+        src/dsmc/advanced.c
+        src/raytracer/shadow_maker.c
+        src/thermal/thermal_model.c
+    )
+    target_link_libraries(dsmc_suite PRIVATE dsmc_common ${EMBREE_LIBRARY})
+endif()
 
 # Test executable
 add_executable(test_verlet tests/test_verlet.c)

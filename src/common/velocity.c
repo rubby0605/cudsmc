@@ -3,8 +3,8 @@
 #include <math.h>
 #include <stdlib.h>
 
-void velocity_table_init(VelocityTable *vt, double mmass, double mole,
-                         double k_B) {
+void velocity_table_init(VelocityTable *vt, float mmass, float mole,
+                         float k_B) {
     /*
      * Build lookup table: 23 temperature points from 20K to 240K.
      * For each T, sample MB distribution into a speed array.
@@ -17,22 +17,22 @@ void velocity_table_init(VelocityTable *vt, double mmass, double mole,
      *       aa = aa * 5e5
      *       fill aa copies of vv into table
      */
-    double dT = (240.0 - 20.0) / (VEL_TABLE_NTEMP - 1);
-    double m = mmass / mole;  /* molecular mass */
+    float dT = (240.0f - 20.0f) / (VEL_TABLE_NTEMP - 1);
+    float m = mmass / mole;  /* molecular mass */
 
     for (int i = 0; i < VEL_TABLE_NTEMP; i++) {
-        double T = 20.0 + i * dT;
+        float T = 20.0f + i * dT;
         vt->temps[i] = T;
         int n_v = 0;
 
         for (int j = 0; j <= 100; j++) {
-            double vv = j * 10.0;  /* 0 to 1000 in steps of 10 */
-            double factor = 1.0 / (2.0 * M_PI) * m / (k_B * T);
-            double aa = 4.0 * M_PI * vv * vv
-                        * pow(factor, 1.5)
-                        * exp(-m * 3.0 * vv * vv / (2.0 * k_B * T));
-            aa *= 5e5;
-            int count = (int)floor(aa);
+            float vv = j * 10.0f;  /* 0 to 1000 in steps of 10 */
+            float factor = 1.0f / (2.0f * M_PIf) * m / (k_B * T);
+            float aa = 4.0f * M_PIf * vv * vv
+                        * powf(factor, 1.5f)
+                        * expf(-m * 3.0f * vv * vv / (2.0f * k_B * T));
+            aa *= 5e5f;
+            int count = (int)floorf(aa);
             if (count == 0) continue;
 
             /* Fill 'count' entries with this speed */
@@ -46,7 +46,7 @@ void velocity_table_init(VelocityTable *vt, double mmass, double mole,
     }
 }
 
-double velocity_sample(const VelocityTable *vt, double T_local,
+float velocity_sample(const VelocityTable *vt, float T_local,
                        unsigned int *seed) {
     /*
      * MATLAB logic:
@@ -55,10 +55,10 @@ double velocity_sample(const VelocityTable *vt, double T_local,
      * In C (0-based): index = (int)(T/10) - 2, clamped
      */
     int idx;
-    if (T_local >= 220.0) {
+    if (T_local >= 220.0f) {
         idx = 20;  /* corresponds to MATLAB index 21 */
     } else {
-        idx = (int)ceil(T_local / 10.0) - 2;
+        idx = (int)ceilf(T_local / 10.0f) - 2;
     }
     if (idx < 0) idx = 0;
     if (idx >= VEL_TABLE_NTEMP) idx = VEL_TABLE_NTEMP - 1;
@@ -67,7 +67,7 @@ double velocity_sample(const VelocityTable *vt, double T_local,
     return vt->speeds[idx][r];
 }
 
-double velocity_sticking(double vr, double v_old_sq, double alpha) {
+float velocity_sticking(float vr, float v_old_sq, float alpha) {
     /* vout = sqrt(alpha * vr^2 + (1-alpha) * v_old^2) */
-    return sqrt(alpha * vr * vr + (1.0 - alpha) * v_old_sq);
+    return sqrtf(alpha * vr * vr + (1.0f - alpha) * v_old_sq);
 }

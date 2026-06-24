@@ -22,15 +22,15 @@
  *   Phase 2: Build polynomial CDF fits from v_record, run with collisions
  */
 
-static void pos_to_angles(Vec3 s, double Ri, double *thi, double *fi) {
-    *thi = asin(s.z / Ri);
-    *fi = atan2(s.x, s.y);
-    if (*fi < 0) *fi += 2.0 * M_PI;
+static void pos_to_angles(Vec3 s, float Ri, float *thi, float *fi) {
+    *thi = asinf(s.z / Ri);
+    *fi = atan2f(s.x, s.y);
+    if (*fi < 0) *fi += 2.0f * M_PIf;
 }
 
 /* Build polynomial fits from velocity records */
 static void build_poly_fits(PolyFit *poly_mat, int *count_num,
-                            double *new_v_record, int ftd, int ffd, int hd,
+                            float *new_v_record, int ftd, int ffd, int hd,
                             int max_per_cell, int nthreads) {
     int num_poly = POLY_DEGREE;
 
@@ -47,7 +47,7 @@ static void build_poly_fits(PolyFit *poly_mat, int *count_num,
                 }
 
                 /* Extract and sort velocities */
-                double *v_dist = malloc(nn * sizeof(double));
+                float *v_dist = malloc(nn * sizeof(float));
                 for (int i = 0; i < nn; i++) {
                     v_dist[i] = new_v_record[idx3 * max_per_cell + i];
                 }
@@ -56,26 +56,26 @@ static void build_poly_fits(PolyFit *poly_mat, int *count_num,
                 for (int i = 0; i < nn; i++) {
                     for (int j = i + 1; j < nn; j++) {
                         if (v_dist[j] < v_dist[i]) {
-                            double tmp = v_dist[j];
+                            float tmp = v_dist[j];
                             v_dist[j] = v_dist[i];
                             v_dist[i] = tmp;
                         }
                     }
                 }
 
-                double min_v = v_dist[0];
-                double max_v = v_dist[nn - 1];
+                float min_v = v_dist[0];
+                float max_v = v_dist[nn - 1];
 
                 /* Build histogram and cumulative */
                 int nbins = (nn + 1) / 2;
                 if (nbins < 4) nbins = 4;
-                double *xx = malloc(nbins * sizeof(double));
-                double *yy = calloc(nbins, sizeof(double));
-                double *yy2 = calloc(nbins, sizeof(double));
+                float *xx = malloc(nbins * sizeof(float));
+                float *yy = calloc(nbins, sizeof(float));
+                float *yy2 = calloc(nbins, sizeof(float));
 
-                double dv = (max_v - min_v) / nbins;
+                float dv = (max_v - min_v) / nbins;
                 for (int i = 0; i < nbins; i++) {
-                    xx[i] = min_v + (i + 0.5) * dv;
+                    xx[i] = min_v + (i + 0.5f) * dv;
                 }
 
                 /* Histogram */
@@ -95,7 +95,7 @@ static void build_poly_fits(PolyFit *poly_mat, int *count_num,
                 }
 
                 /* Polynomial fit */
-                double coeffs[POLY_DEGREE + 1];
+                float coeffs[POLY_DEGREE + 1];
                 if (polyfit(xx, yy2, nbins, num_poly, coeffs) == 0) {
                     for (int i = 0; i <= num_poly; i++) {
                         poly_mat[idx3].coeffs[i] = coeffs[i];
@@ -121,7 +121,7 @@ void run_advanced(int totaln, const char *temp_file,
                   const char *output_prefix, int nthreads) {
     /* Read temperature (surface only for test_ballistic style) */
     int ftd, ffd;
-    double *T_surface = read_temperature_dat(temp_file, &ftd, &ffd);
+    float *T_surface = read_temperature_dat(temp_file, &ftd, &ffd);
     if (!T_surface) {
         fprintf(stderr, "Failed to read temperature file\n");
         return;
@@ -135,23 +135,23 @@ void run_advanced(int totaln, const char *temp_file,
     params.mmass = CONST_MMASS_H2O;
     params.mole = CONST_MOLE;
     params.Radii = CONST_R_CERES;
-    params.ve = sqrt(2.0 * params.G * params.M / params.Radii);
+    params.ve = sqrtf(2.0f * params.G * params.M / params.Radii);
     params.lifetime = CONST_LIFETIME;
     params.P = CONST_P_CERES;
-    params.alpha = 0.5;
-    params.dt_step = 0.5;  /* smaller for collision accuracy */
+    params.alpha = 0.5f;
+    params.dt_step = 0.5f;  /* smaller for collision accuracy */
     params.dt_rot = params.P / ffd;
     params.cross_section = CONST_CROSS_SECTION;
     params.use_exp_grid = 1;
 
     /* Exponential grid setup */
     int hd = 50;
-    params.max_height = 3e6 * sqrt(2.0);
-    params.alpha2 = 0.04;
+    params.max_height = 3e6f * sqrtf(2.0f);
+    params.alpha2 = 0.04f;
     params.unih = (params.max_height - params.Radii) /
-                  (pow(1.0 + params.alpha2, hd) - 1.0) * params.alpha2;
+                  (powf(1.0f + params.alpha2, hd) - 1.0f) * params.alpha2;
 
-    double h = params.dt_step;
+    float h = params.dt_step;
 
     /* Build velocity table */
     VelocityTable vt;
@@ -159,7 +159,7 @@ void run_advanced(int totaln, const char *temp_file,
 
     /* Read previous density field (from Phase 1) */
     int prev_ftd, prev_ffd, prev_hd;
-    double *copy_atm = NULL;
+    float *copy_atm = NULL;
     if (prev_den_file) {
         copy_atm = read_density_dat(prev_den_file, &prev_ftd, &prev_ffd,
                                     &prev_hd, 1);
@@ -172,12 +172,12 @@ void run_advanced(int totaln, const char *temp_file,
     /* count_num[td][fd][ht] */
     int *count_num = calloc((size_t)ftd * ffd * hd, sizeof(int));
     /* new_v_record[td][fd][ht][sample] -- flat */
-    double *new_v_record = calloc((size_t)ftd * ffd * hd * max_per_cell,
-                                  sizeof(double));
+    float *new_v_record = calloc((size_t)ftd * ffd * hd * max_per_cell,
+                                  sizeof(float));
 
     if (prev_v_record_file) {
         /* Read velocity records from previous phase */
-        double *v_rec_data;
+        float *v_rec_data;
         int *td_list, *fd_list, *ht_list;
         int nrecords;
         if (read_v_record_dat(prev_v_record_file, &v_rec_data,
@@ -193,7 +193,7 @@ void run_advanced(int totaln, const char *temp_file,
 
                 int idx3 = td * ffd * hd + fd * hd + ht;
                 if (count_num[idx3] < max_per_cell) {
-                    double speed = sqrt(v_rec_data[i * 3] * v_rec_data[i * 3] +
+                    float speed = sqrtf(v_rec_data[i * 3] * v_rec_data[i * 3] +
                                         v_rec_data[i * 3 + 1] * v_rec_data[i * 3 + 1] +
                                         v_rec_data[i * 3 + 2] * v_rec_data[i * 3 + 2]);
                     new_v_record[idx3 * max_per_cell + count_num[idx3]] = speed;
@@ -228,7 +228,7 @@ void run_advanced(int totaln, const char *temp_file,
     int total_escaped = 0;
     int total_collisions = 0;
 
-    double *ttime = calloc(9 * totaln, sizeof(double));
+    float *ttime = calloc(9 * totaln, sizeof(float));
     int *bomb_line = calloc(totaln, sizeof(int));
 
     printf("Starting advanced DSMC: %d particles with collisions\n", totaln);
@@ -242,21 +242,21 @@ void run_advanced(int totaln, const char *temp_file,
             int ou = 0;
             int rot = 0;
             int num_col = 0;
-            double real_col_p = 0.0;
-            double col_p = (double)rand_r(&seed) / RAND_MAX;
-            double time = 0.0;
-            double W = 1.0;
-            double solar_time = 0.0;
-            double flight_time = 0.0;
-            double rest_time = 0.0;
-            double del_time = 0.0;
+            float real_col_p = 0.0f;
+            float col_p = (float)rand_r(&seed) / RAND_MAX;
+            float time = 0.0f;
+            float W = 1.0f;
+            float solar_time = 0.0f;
+            float flight_time = 0.0f;
+            float rest_time = 0.0f;
+            float del_time = 0.0f;
 
-            double thi = (double)rand_r(&seed) / RAND_MAX * M_PI - M_PI / 2.0;
-            double fi = (double)rand_r(&seed) / RAND_MAX * 2.0 * M_PI;
+            float thi = (float)rand_r(&seed) / RAND_MAX * M_PIf - M_PIf / 2.0f;
+            float fi = (float)rand_r(&seed) / RAND_MAX * 2.0f * M_PIf;
             Vec3 s = {
-                params.Radii * cos(thi) * sin(fi),
-                params.Radii * cos(thi) * cos(fi),
-                params.Radii * sin(thi)
+                params.Radii * cosf(thi) * sinf(fi),
+                params.Radii * cosf(thi) * cosf(fi),
+                params.Radii * sinf(thi)
             };
 
             ttime[0 * totaln + n] = thi;
@@ -268,14 +268,14 @@ void run_advanced(int totaln, const char *temp_file,
 
             Vec3 v = {0, 0, 0};
 
-            while (W >= 0.01) {
-                double KF = 2.0 * M_PI * params.Radii * fabs(cos(thi)) / params.P;
+            while (W >= 0.01f) {
+                float KF = 2.0f * M_PIf * params.Radii * fabsf(cosf(thi)) / params.P;
                 grid_spherical_to_index(thi, fi, ftd, ffd, &td, &fd);
 
-                double local_T = T_surface[td * ffd + fd];
+                float local_T = T_surface[td * ffd + fd];
 
                 /* Frozen surface handling */
-                if (local_T < 100.0) {
+                if (local_T < 100.0f) {
                     #pragma omp atomic
                     grid->horizon[td * ffd + fd] += W;
 
@@ -285,9 +285,9 @@ void run_advanced(int totaln, const char *temp_file,
                         time += params.dt_rot;
                         rest_time += params.dt_rot;
 
-                        if (T_surface[td * ffd + (add % ffd)] >= 100.0) {
-                            double rot_fi = (double)(add - fd) / ffd * 2.0 * M_PI;
-                            double cs = cos(rot_fi), sn = sin(rot_fi);
+                        if (T_surface[td * ffd + (add % ffd)] >= 100.0f) {
+                            float rot_fi = (float)(add - fd) / ffd * 2.0f * M_PIf;
+                            float cs = cosf(rot_fi), sn = sinf(rot_fi);
                             Vec3 ns = {
                                 s.x * cs - s.y * sn,
                                 s.x * sn + s.y * cs,
@@ -295,7 +295,7 @@ void run_advanced(int totaln, const char *temp_file,
                             };
                             s = ns;
                             fd = add % ffd;
-                            fi = (fd + 0.5) / ffd * 2.0 * M_PI;
+                            fi = (fd + 0.5f) / ffd * 2.0f * M_PIf;
                             found_warm = 1;
                             break;
                         }
@@ -309,23 +309,23 @@ void run_advanced(int totaln, const char *temp_file,
                 }
 
                 /* Sample velocity */
-                double vr = velocity_sample(&vt, local_T, &seed);
-                double v_old_sq = v.x * v.x + v.y * v.y + v.z * v.z;
-                double vout = velocity_sticking(vr, v_old_sq, params.alpha);
+                float vr = velocity_sample(&vt, local_T, &seed);
+                float v_old_sq = v.x * v.x + v.y * v.y + v.z * v.z;
+                float vout = velocity_sticking(vr, v_old_sq, params.alpha);
 
-                double flyd = (double)rand_r(&seed) / RAND_MAX * M_PI + thi - M_PI / 2.0;
-                double xi = (double)rand_r(&seed) / RAND_MAX * M_PI + fi - M_PI / 2.0;
+                float flyd = (float)rand_r(&seed) / RAND_MAX * M_PIf + thi - M_PIf / 2.0f;
+                float xi = (float)rand_r(&seed) / RAND_MAX * M_PIf + fi - M_PIf / 2.0f;
 
-                v.x = cos(flyd) * sin(xi) * vout;
-                v.y = cos(flyd) * cos(xi) * vout;
-                v.z = sin(flyd) * vout;
+                v.x = cosf(flyd) * sinf(xi) * vout;
+                v.y = cosf(flyd) * cosf(xi) * vout;
+                v.z = sinf(flyd) * vout;
 
-                v.x += KF * sin(fi + M_PI / 2.0);
-                v.y += KF * cos(fi + M_PI / 2.0);
+                v.x += KF * sinf(fi + M_PIf / 2.0f);
+                v.y += KF * cosf(fi + M_PIf / 2.0f);
 
                 if (vec3_len(v) >= params.ve) { ou = 1; break; }
 
-                double Ri = vec3_len(s);
+                float Ri = vec3_len(s);
                 Vec3 oa = {
                     params.G * params.M * s.x / (Ri * Ri * Ri),
                     params.G * params.M * s.y / (Ri * Ri * Ri),
@@ -341,7 +341,7 @@ void run_advanced(int totaln, const char *temp_file,
                     flight_time += h;
                     time += h;
 
-                    double ds;
+                    float ds;
                     VerletStatus status = verlet_step(&p, &params, h, &oa, &ds);
 
                     if (status == VERLET_LANDED) break;
@@ -353,7 +353,7 @@ void run_advanced(int totaln, const char *temp_file,
 
                     /* Photodissociation */
                     if (fd < ffd / 2) {
-                        W *= exp(-h / params.lifetime);
+                        W *= expf(-h / params.lifetime);
                         solar_time += h;
                     }
 
@@ -372,24 +372,24 @@ void run_advanced(int totaln, const char *temp_file,
                                       params.cross_section;
 
                         int poly_idx = td * ffd * hd + fd * hd + ht;
-                        if (col_p < 1.0 - exp(-real_col_p) &&
+                        if (col_p < 1.0f - expf(-real_col_p) &&
                             poly_mat[poly_idx].valid) {
-                            real_col_p = 0.0;
+                            real_col_p = 0.0f;
                             num_col++;
 
                             /* Sample collision partner velocity */
-                            double rand_val = (double)rand_r(&seed) / RAND_MAX;
-                            double vv2 = collision_sample_speed(
+                            float rand_val = (float)rand_r(&seed) / RAND_MAX;
+                            float vv2 = collision_sample_speed(
                                 &poly_mat[poly_idx], rand_val,
                                 count_num[poly_idx]);
 
                             /* Random direction */
-                            double thi2 = M_PI * (double)rand_r(&seed) / RAND_MAX - M_PI / 2.0;
-                            double fi2 = 2.0 * M_PI * (double)rand_r(&seed) / RAND_MAX;
+                            float thi2 = M_PIf * (float)rand_r(&seed) / RAND_MAX - M_PIf / 2.0f;
+                            float fi2 = 2.0f * M_PIf * (float)rand_r(&seed) / RAND_MAX;
                             Vec3 v2 = {
-                                vv2 * cos(thi2) * cos(fi2),
-                                vv2 * cos(thi2) * sin(fi2),
-                                vv2 * sin(thi2)
+                                vv2 * cosf(thi2) * cosf(fi2),
+                                vv2 * cosf(thi2) * sinf(fi2),
+                                vv2 * sinf(thi2)
                             };
 
                             collision_execute(&p.vel, v2);
@@ -415,8 +415,8 @@ void run_advanced(int totaln, const char *temp_file,
 
                 if (td <= 1 || td >= ftd - 2) {
                     #pragma omp atomic
-                    grid->horizon[td * ffd + fd] += 0.05 * W;
-                    W *= 0.95;
+                    grid->horizon[td * ffd + fd] += 0.05f * W;
+                    W *= 0.95f;
                 }
 
                 if (del_time >= params.dt_rot) {
@@ -441,7 +441,7 @@ void run_advanced(int totaln, const char *temp_file,
             ttime[3 * totaln + n] = W;
             ttime[4 * totaln + n] = flight_time;
             ttime[7 * totaln + n] = rest_time;
-            ttime[8 * totaln + n] = (double)num_col;
+            ttime[8 * totaln + n] = (float)num_col;
 
             if (n % 1000 == 0) {
                 printf("  Particle %d/%d (collisions so far: %d)\n",

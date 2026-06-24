@@ -1,0 +1,16 @@
+/usr/bin/cmake -SCODEPATH/dsmc_suite -BCODEPATH/dsmc_suite --check-build-system CMakeFiles/Makefile.cmake 0
+/usr/bin/cmake -E cmake_progress_start CODEPATH/dsmc_suite/CMakeFiles CODEPATH/dsmc_suite//CMakeFiles/progress.marks
+make -s -f CMakeFiles/Makefile2 all
+make -s -f CMakeFiles/dsmc_common.dir/build.make CMakeFiles/dsmc_common.dir/depend
+cd /home/ruby/code/dsmc_suite && /usr/bin/cmake -E cmake_depends "Unix Makefiles" /home/ruby/code/dsmc_suite /home/ruby/code/dsmc_suite /home/ruby/code/dsmc_suite /home/ruby/code/dsmc_suite /home/ruby/code/dsmc_suite/CMakeFiles/dsmc_common.dir/DependInfo.cmake "--color="
+make -s -f CMakeFiles/dsmc_common.dir/build.make CMakeFiles/dsmc_common.dir/build
+/usr/bin/cmake -E cmake_echo_color "--switch=" --progress-dir=/home/ruby/code/dsmc_suite/CMakeFiles --progress-num=1,2,3,4,5,6,7 "Built target dsmc_common"
+make -s -f CMakeFiles/dsmc_suite.dir/build.make CMakeFiles/dsmc_suite.dir/depend
+cd /home/ruby/code/dsmc_suite && /usr/bin/cmake -E cmake_depends "Unix Makefiles" /home/ruby/code/dsmc_suite /home/ruby/code/dsmc_suite /home/ruby/code/dsmc_suite /home/ruby/code/dsmc_suite /home/ruby/code/dsmc_suite/CMakeFiles/dsmc_suite.dir/DependInfo.cmake "--color="
+make -s -f CMakeFiles/dsmc_suite.dir/build.make CMakeFiles/dsmc_suite.dir/build
+/usr/bin/cmake -E cmake_echo_color "--switch=" --progress-dir=/home/ruby/code/dsmc_suite/CMakeFiles --progress-num=8,9,10,11,12,13 "Built target dsmc_suite"
+make -s -f CMakeFiles/test_verlet.dir/build.make CMakeFiles/test_verlet.dir/depend
+cd /home/ruby/code/dsmc_suite && /usr/bin/cmake -E cmake_depends "Unix Makefiles" /home/ruby/code/dsmc_suite /home/ruby/code/dsmc_suite /home/ruby/code/dsmc_suite /home/ruby/code/dsmc_suite /home/ruby/code/dsmc_suite/CMakeFiles/test_verlet.dir/DependInfo.cmake "--color="
+make -s -f CMakeFiles/test_verlet.dir/build.make CMakeFiles/test_verlet.dir/build
+/usr/bin/cmake -E cmake_echo_color "--switch=" --progress-dir=/home/ruby/code/dsmc_suite/CMakeFiles --progress-num=14,15 "Built target test_verlet"
+/usr/bin/cmake -E cmake_progress_start CODEPATH/dsmc_suite/CMakeFiles 0

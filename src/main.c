@@ -67,7 +67,7 @@ int main(int argc, char *argv[]) {
     const char *vertex_file = NULL;
     const char *face_file = NULL;
     int npoint = 0, nface_mesh = 0;
-    double za_deg = 12.3;
+    float za_deg = 12.3;
     int tt = 24;
     int nmonte = 50;
 
@@ -94,7 +94,7 @@ int main(int argc, char *argv[]) {
         else if (strcmp(argv[i], "--nface") == 0 && i + 1 < argc)
             nface_mesh = atoi(argv[++i]);
         else if (strcmp(argv[i], "--za") == 0 && i + 1 < argc)
-            za_deg = atof(argv[++i]);
+            za_deg = (float)atof(argv[++i]);
         else if (strcmp(argv[i], "--tt") == 0 && i + 1 < argc)
             tt = atoi(argv[++i]);
         else if (strcmp(argv[i], "--nmonte") == 0 && i + 1 < argc)
@@ -122,7 +122,7 @@ int main(int argc, char *argv[]) {
 
         ThermalParams tp;
         thermal_params_default(&tp);
-        tp.z_angle = za_deg / 180.0 * M_PI;
+        tp.z_angle = za_deg / 180.0f * M_PIf;
 
         thermal_solve(grid, &tp, NULL, nthreads);
 

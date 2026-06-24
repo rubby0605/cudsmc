@@ -7,11 +7,11 @@
  * coeffs[0] = highest degree coefficient (like MATLAB polyfit).
  * Returns 0 on success, -1 on failure.
  */
-int polyfit(const double *x, const double *y, int n, int degree,
-            double *coeffs);
+int polyfit(const float *x, const float *y, int n, int degree,
+            float *coeffs);
 
 /* Evaluate polynomial using Horner's method.
  * coeffs[0] = highest degree, coeffs[degree] = constant term. */
-double polyval(const double *coeffs, int degree, double x);
+float polyval(const float *coeffs, int degree, float x);
 
 #endif /* POLYFIT_H */

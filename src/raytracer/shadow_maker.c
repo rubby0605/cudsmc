@@ -25,17 +25,17 @@ Mesh *mesh_load(const char *vertex_file, const char *face_file,
     Mesh *m = calloc(1, sizeof(Mesh));
     m->npoint = npoint;
     m->nface = nface;
-    m->spot = calloc(npoint, sizeof(double[3]));
+    m->spot = calloc(npoint, sizeof(float[3]));
     m->facet = calloc(nface, sizeof(int[3]));
-    m->face_normal = calloc(nface, sizeof(double[3]));
-    m->face_area = calloc(nface, sizeof(double));
-    m->loc_xyz = calloc(nface, sizeof(double[3]));
-    m->dir = calloc(nface, sizeof(double[2]));
+    m->face_normal = calloc(nface, sizeof(float[3]));
+    m->face_area = calloc(nface, sizeof(float));
+    m->loc_xyz = calloc(nface, sizeof(float[3]));
+    m->dir = calloc(nface, sizeof(float[2]));
 
     FILE *fp = fopen(vertex_file, "r");
     if (!fp) { fprintf(stderr, "Cannot open %s\n", vertex_file); return m; }
     for (int i = 0; i < npoint; i++) {
-        fscanf(fp, "%lf %lf %lf", &m->spot[i][0], &m->spot[i][1],
+        fscanf(fp, "%f %f %f", &m->spot[i][0], &m->spot[i][1],
                &m->spot[i][2]);
     }
     fclose(fp);
@@ -76,14 +76,14 @@ void mesh_compute_normals(Mesh *m) {
         Vec3 cc = {m->spot[m->facet[nf][2]][0], m->spot[m->facet[nf][2]][1],
                    m->spot[m->facet[nf][2]][2]};
 
-        m->loc_xyz[nf][0] = (aa.x + bb.x + cc.x) / 3.0;
-        m->loc_xyz[nf][1] = (aa.y + bb.y + cc.y) / 3.0;
-        m->loc_xyz[nf][2] = (aa.z + bb.z + cc.z) / 3.0;
+        m->loc_xyz[nf][0] = (aa.x + bb.x + cc.x) / 3.0f;
+        m->loc_xyz[nf][1] = (aa.y + bb.y + cc.y) / 3.0f;
+        m->loc_xyz[nf][2] = (aa.z + bb.z + cc.z) / 3.0f;
 
         Vec3 c1 = vec3_sub(bb, aa);
         Vec3 c2 = vec3_sub(cc, aa);
 
-        m->face_area[nf] = vec3_len(vec3_cross(c1, c2)) / 2.0;
+        m->face_area[nf] = vec3_len(vec3_cross(c1, c2)) / 2.0f;
 
         Vec3 c2n = vec3_normalize(c2);
         Vec3 c1n = vec3_normalize(c1);
@@ -95,16 +95,16 @@ void mesh_compute_normals(Mesh *m) {
          * points outward — flip normal if it disagrees. */
         Vec3 centroid = {m->loc_xyz[nf][0], m->loc_xyz[nf][1], m->loc_xyz[nf][2]};
         if (vec3_dot(normal, centroid) < 0) {
-            normal = vec3_scale(normal, -1.0);
+            normal = vec3_scale(normal, -1.0f);
         }
 
         m->face_normal[nf][0] = normal.x;
         m->face_normal[nf][1] = normal.y;
         m->face_normal[nf][2] = normal.z;
 
-        double thi = asin(normal.z);
-        double fi = atan2(normal.x, normal.y);
-        if (fi < 0) fi += 2.0 * M_PI;
+        float thi = asinf(normal.z);
+        float fi = atan2f(normal.x, normal.y);
+        if (fi < 0) fi += 2.0f * M_PIf;
         m->dir[nf][0] = thi;
         m->dir[nf][1] = fi;
     }
@@ -113,12 +113,12 @@ void mesh_compute_normals(Mesh *m) {
 /* ── Random point on triangle (simplified to standard barycentric) ── */
 
 Vec3 random_point_on_triangle(Vec3 a, Vec3 b, Vec3 c, unsigned int *seed) {
-    double r1 = sqrt((double)rand_r(seed) / RAND_MAX);
-    double r2 = (double)rand_r(seed) / RAND_MAX;
+    float r1 = sqrtf((float)rand_r(seed) / RAND_MAX);
+    float r2 = (float)rand_r(seed) / RAND_MAX;
     /* P = (1-r1)*A + r1*(1-r2)*B + r1*r2*C */
     return vec3_add(vec3_add(
-        vec3_scale(a, 1.0 - r1),
-        vec3_scale(b, r1 * (1.0 - r2))),
+        vec3_scale(a, 1.0f - r1),
+        vec3_scale(b, r1 * (1.0f - r2))),
         vec3_scale(c, r1 * r2));
 }
 
@@ -138,14 +138,14 @@ static RTCScene embree_build_scene(const Mesh *m) {
 
     RTCGeometry geom = rtcNewGeometry(embree_device, RTC_GEOMETRY_TYPE_TRIANGLE);
 
-    /* Set vertex buffer (Embree wants float, not double) */
+    /* Set vertex buffer */
     float *verts = (float *)rtcSetNewGeometryBuffer(
         geom, RTC_BUFFER_TYPE_VERTEX, 0, RTC_FORMAT_FLOAT3,
         3 * sizeof(float), m->npoint);
     for (int i = 0; i < m->npoint; i++) {
-        verts[3 * i + 0] = (float)m->spot[i][0];
-        verts[3 * i + 1] = (float)m->spot[i][1];
-        verts[3 * i + 2] = (float)m->spot[i][2];
+        verts[3 * i + 0] = m->spot[i][0];
+        verts[3 * i + 1] = m->spot[i][1];
+        verts[3 * i + 2] = m->spot[i][2];
     }
 
     /* Set index buffer */
@@ -173,12 +173,12 @@ static int embree_occluded(RTCScene scene, Vec3 origin, Vec3 face_normal, Vec3 d
     struct RTCRay ray;
     /* Offset along face normal (outward) to start clearly outside the surface */
     float eps = 1e-3f;
-    ray.org_x = (float)(origin.x + eps * face_normal.x);
-    ray.org_y = (float)(origin.y + eps * face_normal.y);
-    ray.org_z = (float)(origin.z + eps * face_normal.z);
-    ray.dir_x = (float)dir.x;
-    ray.dir_y = (float)dir.y;
-    ray.dir_z = (float)dir.z;
+    ray.org_x = origin.x + eps * face_normal.x;
+    ray.org_y = origin.y + eps * face_normal.y;
+    ray.org_z = origin.z + eps * face_normal.z;
+    ray.dir_x = dir.x;
+    ray.dir_y = dir.y;
+    ray.dir_z = dir.z;
     ray.tnear = 0.0f;
     ray.tfar = 1e30f;
     ray.mask = (unsigned)-1;
@@ -196,23 +196,23 @@ static int embree_occluded(RTCScene scene, Vec3 origin, Vec3 face_normal, Vec3 d
 /* ── Flux computation with Embree ── */
 
 static void flux_compute_embree(const Mesh *m, RTCScene scene,
-                                double za, int tt, int Nmonte,
-                                double *F, int nthreads) {
+                                float za, int tt, int Nmonte,
+                                float *F, int nthreads) {
     #pragma omp parallel for collapse(2) num_threads(nthreads) schedule(dynamic)
     for (int t = 0; t < tt; t++) {
         for (int nf = 0; nf < m->nface; nf++) {
             unsigned int seed = (unsigned int)(t * m->nface + nf + 42);
 
-            double fi = ((t + 0.5) / tt) * 2.0 * M_PI + M_PI;
-            Vec3 solar = {cos(-za) * sin(fi), cos(-za) * cos(fi), sin(-za)};
+            float fi = ((t + 0.5f) / tt) * 2.0f * M_PIf + M_PIf;
+            Vec3 solar = {cosf(-za) * sinf(fi), cosf(-za) * cosf(fi), sinf(-za)};
 
             /* Base flux = dot(solar, face_normal) */
             Vec3 fn = {m->face_normal[nf][0], m->face_normal[nf][1],
                        m->face_normal[nf][2]};
-            double c6 = vec3_dot(solar, fn);
+            float c6 = vec3_dot(solar, fn);
 
             if (c6 < 0) {
-                F[nf * tt + t] = 0.0;
+                F[nf * tt + t] = 0.0f;
                 continue;
             }
 
@@ -232,7 +232,7 @@ static void flux_compute_embree(const Mesh *m, RTCScene scene,
                 }
             }
 
-            F[nf * tt + t] = (1.0 - (double)shadow_count / Nmonte) * c6;
+            F[nf * tt + t] = (1.0f - (float)shadow_count / Nmonte) * c6;
         }
     }
 }
@@ -240,20 +240,20 @@ static void flux_compute_embree(const Mesh *m, RTCScene scene,
 /* ── Main entry point ── */
 
 void run_raytracer(const char *mesh_vertex_file, const char *mesh_face_file,
-                   int npoint, int nface, double za_deg, int tt, int Nmonte,
+                   int npoint, int nface, float za_deg, int tt, int Nmonte,
                    const char *output_file, int nthreads) {
     printf("Loading mesh: %d vertices, %d faces\n", npoint, nface);
     Mesh *m = mesh_load(mesh_vertex_file, mesh_face_file, npoint, nface);
     mesh_compute_normals(m);
 
-    double za = za_deg / 180.0 * M_PI;
+    float za = za_deg / 180.0f * M_PIf;
 
     printf("Building Embree BVH...\n");
     RTCScene scene = embree_build_scene(m);
     printf("BVH built.\n");
 
     printf("Computing flux with %d MC samples (Embree accelerated)...\n", Nmonte);
-    double *F = calloc((size_t)nface * tt, sizeof(double));
+    float *F = calloc((size_t)nface * tt, sizeof(float));
     flux_compute_embree(m, scene, za, tt, Nmonte, F, nthreads);
 
     /* Write output */

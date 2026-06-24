@@ -17,6 +17,6 @@ typedef enum {
  * ds_out = displacement magnitude this step (for collision probability).
  */
 VerletStatus verlet_step(Particle *p, const PhysicsParams *params,
-                         double h, Vec3 *oa, double *ds_out);
+                         float h, Vec3 *oa, float *ds_out);
 
 #endif /* INTEGRATOR_H */

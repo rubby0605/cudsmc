@@ -9,10 +9,10 @@ SphericalGrid *grid_create(int ftd, int ffd, int hd) {
     g->ftd = ftd;
     g->ffd = ffd;
     g->hd = hd;
-    g->density = calloc((size_t)hd * ftd * ffd, sizeof(double));
-    g->temperature = calloc((size_t)ftd * ffd, sizeof(double));
-    g->volume = calloc((size_t)hd * ftd * ffd, sizeof(double));
-    g->horizon = calloc((size_t)ftd * ffd, sizeof(double));
+    g->density = calloc((size_t)hd * ftd * ffd, sizeof(float));
+    g->temperature = calloc((size_t)ftd * ffd, sizeof(float));
+    g->volume = calloc((size_t)hd * ftd * ffd, sizeof(float));
+    g->horizon = calloc((size_t)ftd * ffd, sizeof(float));
     return g;
 }
 
@@ -25,12 +25,12 @@ void grid_free(SphericalGrid *g) {
     free(g);
 }
 
-void grid_spherical_to_index(double thi, double fi, int ftd, int ffd,
+void grid_spherical_to_index(float thi, float fi, int ftd, int ffd,
                              int *td, int *fd) {
     /* thi in [-pi/2, pi/2], fi in [0, 2*pi) */
     /* MATLAB: td = ceil((thi+pi/2)/pi * ftd), fd = ceil(fi/2/pi * ffd) */
-    *td = (int)ceil((thi + M_PI / 2.0) / M_PI * ftd) - 1; /* 0-based */
-    *fd = (int)ceil(fi / (2.0 * M_PI) * ffd) - 1;          /* 0-based */
+    *td = (int)ceilf((thi + M_PIf / 2.0f) / M_PIf * ftd) - 1; /* 0-based */
+    *fd = (int)ceilf(fi / (2.0f * M_PIf) * ffd) - 1;          /* 0-based */
 
     if (*td < 0) *td = 0;
     if (*td >= ftd) *td = ftd - 1;
@@ -38,18 +38,18 @@ void grid_spherical_to_index(double thi, double fi, int ftd, int ffd,
     if (*fd >= ffd) *fd = ffd - 1;
 }
 
-void grid_compute_volume_uniform(SphericalGrid *g, double Radii, double unih) {
-    double dfi = 2.0 * M_PI / g->ffd;
-    double oRi = Radii;
-    double Ri = Radii;
+void grid_compute_volume_uniform(SphericalGrid *g, float Radii, float unih) {
+    float dfi = 2.0f * M_PIf / g->ffd;
+    float oRi = Radii;
+    float Ri = Radii;
 
     for (int ht = 0; ht < g->hd; ht++) {
         Ri = oRi + unih;
-        double oth = -M_PI / 2.0;
+        float oth = -M_PIf / 2.0f;
         for (int td = 0; td < g->ftd; td++) {
-            double thi = (td + 1.0) / g->ftd * M_PI - M_PI / 2.0;
-            double vol = fabs(oRi * oRi * oRi + Ri * Ri * Ri) / 6.0 *
-                         dfi * fabs(sin(oth) - sin(thi));
+            float thi = (td + 1.0f) / g->ftd * M_PIf - M_PIf / 2.0f;
+            float vol = fabsf(oRi * oRi * oRi + Ri * Ri * Ri) / 6.0f *
+                         dfi * fabsf(sinf(oth) - sinf(thi));
             for (int fd = 0; fd < g->ffd; fd++) {
                 g->volume[grid_index(ht, td, fd, g->ftd, g->ffd)] = vol;
             }
@@ -59,22 +59,22 @@ void grid_compute_volume_uniform(SphericalGrid *g, double Radii, double unih) {
     }
 }
 
-void grid_compute_volume_exp(SphericalGrid *g, double Radii, double unih,
-                             double alpha2) {
-    double dfi = 2.0 * M_PI / g->ffd;
-    double oRi = Radii;
-    double Ri = Radii;
+void grid_compute_volume_exp(SphericalGrid *g, float Radii, float unih,
+                             float alpha2) {
+    float dfi = 2.0f * M_PIf / g->ffd;
+    float oRi = Radii;
+    float Ri = Radii;
 
     for (int ht = 0; ht < g->hd; ht++) {
-        Ri = oRi + unih * pow(1.0 + alpha2, ht);
-        double oth = -M_PI / 2.0;
+        Ri = oRi + unih * powf(1.0f + alpha2, ht);
+        float oth = -M_PIf / 2.0f;
         for (int td = 0; td < g->ftd; td++) {
             if (td > 0) {
-                oth = (double)td / g->ftd * M_PI - M_PI / 2.0;
+                oth = (float)td / g->ftd * M_PIf - M_PIf / 2.0f;
             }
-            double thi = (td + 1.0) / g->ftd * M_PI - M_PI / 2.0;
-            double vol = fabs(oRi * oRi * oRi + Ri * Ri * Ri) / 6.0 *
-                         dfi * fabs(sin(oth) - sin(thi));
+            float thi = (td + 1.0f) / g->ftd * M_PIf - M_PIf / 2.0f;
+            float vol = fabsf(oRi * oRi * oRi + Ri * Ri * Ri) / 6.0f *
+                         dfi * fabsf(sinf(oth) - sinf(thi));
             for (int fd = 0; fd < g->ffd; fd++) {
                 g->volume[grid_index(ht, td, fd, g->ftd, g->ffd)] = vol;
             }
@@ -83,17 +83,17 @@ void grid_compute_volume_exp(SphericalGrid *g, double Radii, double unih,
     }
 }
 
-double grid_exp_height(int ht, double alpha2, double unih, double Radii) {
+float grid_exp_height(int ht, float alpha2, float unih, float Radii) {
     /* h_line[ht] = ((1+alpha2)^(ht+1) - 1) / alpha2 * unih + Radii */
-    return (pow(1.0 + alpha2, ht + 1) - 1.0) / alpha2 * unih + Radii;
+    return (powf(1.0f + alpha2, ht + 1) - 1.0f) / alpha2 * unih + Radii;
 }
 
-int grid_exp_ht_index(double Ri, double Radii, double unih, double alpha2) {
+int grid_exp_ht_index(float Ri, float Radii, float unih, float alpha2) {
     /* Inverse of exponential height: solve for ht */
     /* ht = ceil(log(alpha2*(Ri-Radii)/unih + 1) / log(1+alpha2)) - 1 */
-    double arg = alpha2 * (Ri - Radii) / unih + 1.0;
-    if (arg <= 1.0) return 0;
-    int ht = (int)ceil(log(arg) / log(1.0 + alpha2)) - 1;
+    float arg = alpha2 * (Ri - Radii) / unih + 1.0f;
+    if (arg <= 1.0f) return 0;
+    int ht = (int)ceilf(logf(arg) / logf(1.0f + alpha2)) - 1;
     if (ht < 0) ht = 0;
     return ht;
 }

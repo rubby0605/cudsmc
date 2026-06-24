@@ -3,7 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-double *read_density_dat(const char *filename, int *ftd, int *ffd, int *hd,
+float *read_density_dat(const char *filename, int *ftd, int *ffd, int *hd,
                          int has_hd) {
     FILE *fp = fopen(filename, "r");
     if (!fp) { fprintf(stderr, "Cannot open %s\n", filename); return NULL; }
@@ -15,16 +15,16 @@ double *read_density_dat(const char *filename, int *ftd, int *ffd, int *hd,
     }
 
     int total = (*hd) * (*ftd) * (*ffd);
-    double *data = calloc(total, sizeof(double));
+    float *data = calloc(total, sizeof(float));
 
     for (int i = 0; i < total; i++) {
-        fscanf(fp, "%lf", &data[i]);
+        fscanf(fp, "%f", &data[i]);
     }
     fclose(fp);
     return data;
 }
 
-int write_density_dat(const char *filename, const double *den,
+int write_density_dat(const char *filename, const float *den,
                       int ftd, int ffd, int hd) {
     FILE *fp = fopen(filename, "w");
     if (!fp) return -1;
@@ -44,7 +44,7 @@ int write_density_dat(const char *filename, const double *den,
     return 0;
 }
 
-double *read_temperature_dat(const char *filename, int *ftd, int *ffd) {
+float *read_temperature_dat(const char *filename, int *ftd, int *ffd) {
     FILE *fp = fopen(filename, "r");
     if (!fp) { fprintf(stderr, "Cannot open %s\n", filename); return NULL; }
 
@@ -52,16 +52,16 @@ double *read_temperature_dat(const char *filename, int *ftd, int *ffd) {
     fscanf(fp, "%d", ffd);
 
     int total = (*ftd) * (*ffd);
-    double *data = calloc(total, sizeof(double));
+    float *data = calloc(total, sizeof(float));
 
     for (int i = 0; i < total; i++) {
-        fscanf(fp, "%lf", &data[i]);
+        fscanf(fp, "%f", &data[i]);
     }
     fclose(fp);
     return data;
 }
 
-double *read_temperature_time_dat(const char *filename, int *ftd, int *ffd) {
+float *read_temperature_time_dat(const char *filename, int *ftd, int *ffd) {
     /*
      * Read surface temperature and create time-shifted copies.
      * Input: ftd*ffd values (one snapshot).
@@ -74,17 +74,17 @@ double *read_temperature_time_dat(const char *filename, int *ftd, int *ffd) {
      *       copyT2 shift columns by 1
      */
     int f_td, f_fd;
-    double *T_surface = read_temperature_dat(filename, &f_td, &f_fd);
+    float *T_surface = read_temperature_dat(filename, &f_td, &f_fd);
     if (!T_surface) return NULL;
 
     *ftd = f_td;
     *ffd = f_fd;
 
     /* Allocate ffd * ftd * ffd */
-    double *copyT = calloc((size_t)f_fd * f_td * f_fd, sizeof(double));
+    float *copyT = calloc((size_t)f_fd * f_td * f_fd, sizeof(float));
     /* Temp working copy */
-    double *work = calloc((size_t)f_td * f_fd, sizeof(double));
-    memcpy(work, T_surface, sizeof(double) * f_td * f_fd);
+    float *work = calloc((size_t)f_td * f_fd, sizeof(float));
+    memcpy(work, T_surface, sizeof(float) * f_td * f_fd);
 
     for (int t = 0; t < f_fd; t++) {
         /* Copy current state into copyT[t, :, :] */
@@ -95,7 +95,7 @@ double *read_temperature_time_dat(const char *filename, int *ftd, int *ffd) {
         }
         /* Shift columns: move col 0 to end, shift rest left */
         for (int td = 0; td < f_td; td++) {
-            double tmp = work[td * f_fd];
+            float tmp = work[td * f_fd];
             for (int fd = 0; fd < f_fd - 1; fd++) {
                 work[td * f_fd + fd] = work[td * f_fd + fd + 1];
             }
@@ -108,7 +108,7 @@ double *read_temperature_time_dat(const char *filename, int *ftd, int *ffd) {
     return copyT;
 }
 
-int write_ttime_dat(const char *filename, const double *ttime,
+int write_ttime_dat(const char *filename, const float *ttime,
                     int nrows, int totaln) {
     FILE *fp = fopen(filename, "w");
     if (!fp) return -1;
@@ -122,7 +122,7 @@ int write_ttime_dat(const char *filename, const double *ttime,
     return 0;
 }
 
-int write_v_record_dat(const char *filename, const double *v_record,
+int write_v_record_dat(const char *filename, const float *v_record,
                        const int *td_list, const int *fd_list,
                        const int *ht_list, int nrecords) {
     FILE *fp = fopen(filename, "w");
@@ -140,7 +140,7 @@ int write_v_record_dat(const char *filename, const double *v_record,
     return 0;
 }
 
-int read_v_record_dat(const char *filename, double **v_record,
+int read_v_record_dat(const char *filename, float **v_record,
                       int **td_list, int **fd_list, int **ht_list,
                       int *nrecords) {
     FILE *fp = fopen(filename, "r");
@@ -149,13 +149,13 @@ int read_v_record_dat(const char *filename, double **v_record,
     fscanf(fp, "%d", nrecords);
     int n = *nrecords;
 
-    *v_record = calloc(n * 3, sizeof(double));
+    *v_record = calloc(n * 3, sizeof(float));
     *td_list = calloc(n, sizeof(int));
     *fd_list = calloc(n, sizeof(int));
     *ht_list = calloc(n, sizeof(int));
 
     for (int i = 0; i < n; i++) {
-        fscanf(fp, "%lf %lf %lf",
+        fscanf(fp, "%f %f %f",
                &(*v_record)[i * 3], &(*v_record)[i * 3 + 1],
                &(*v_record)[i * 3 + 2]);
         fscanf(fp, "%d", &(*td_list)[i]);
@@ -166,7 +166,7 @@ int read_v_record_dat(const char *filename, double **v_record,
     return 0;
 }
 
-double *read_flux_dat(const char *filename, int *nface, int *tt) {
+float *read_flux_dat(const char *filename, int *nface, int *tt) {
     FILE *fp = fopen(filename, "r");
     if (!fp) return NULL;
 
@@ -174,18 +174,18 @@ double *read_flux_dat(const char *filename, int *nface, int *tt) {
     fscanf(fp, "%d", tt);
 
     int total = (*nface) * (*tt);
-    double *F = calloc(total, sizeof(double));
+    float *F = calloc(total, sizeof(float));
 
     for (int nf = 0; nf < *nface; nf++) {
         for (int t = 0; t < *tt; t++) {
-            fscanf(fp, "%lf", &F[nf * (*tt) + t]);
+            fscanf(fp, "%f", &F[nf * (*tt) + t]);
         }
     }
     fclose(fp);
     return F;
 }
 
-int write_flux_dat(const char *filename, const double *F,
+int write_flux_dat(const char *filename, const float *F,
                    int nface, int tt) {
     FILE *fp = fopen(filename, "w");
     if (!fp) return -1;
@@ -202,7 +202,7 @@ int write_flux_dat(const char *filename, const double *F,
     return 0;
 }
 
-int write_horizon_dat(const char *filename, const double *horizon,
+int write_horizon_dat(const char *filename, const float *horizon,
                       int ftd, int ffd) {
     FILE *fp = fopen(filename, "w");
     if (!fp) return -1;

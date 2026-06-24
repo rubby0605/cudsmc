@@ -5,10 +5,10 @@
 
 /* 3D vector */
 typedef struct {
-    double x, y, z;
+    float x, y, z;
 } Vec3;
 
-static inline double vec3_dot(Vec3 a, Vec3 b) {
+static inline float vec3_dot(Vec3 a, Vec3 b) {
     return a.x * b.x + a.y * b.y + a.z * b.z;
 }
 
@@ -20,11 +20,11 @@ static inline Vec3 vec3_cross(Vec3 a, Vec3 b) {
     };
 }
 
-static inline double vec3_len(Vec3 v) {
-    return sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
+static inline float vec3_len(Vec3 v) {
+    return sqrtf(v.x * v.x + v.y * v.y + v.z * v.z);
 }
 
-static inline Vec3 vec3_scale(Vec3 v, double s) {
+static inline Vec3 vec3_scale(Vec3 v, float s) {
     return (Vec3){v.x * s, v.y * s, v.z * s};
 }
 
@@ -37,18 +37,18 @@ static inline Vec3 vec3_sub(Vec3 a, Vec3 b) {
 }
 
 static inline Vec3 vec3_normalize(Vec3 v) {
-    double l = vec3_len(v);
-    if (l < 1e-30) return (Vec3){0, 0, 0};
-    return vec3_scale(v, 1.0 / l);
+    float l = vec3_len(v);
+    if (l < 1e-30f) return (Vec3){0, 0, 0};
+    return vec3_scale(v, 1.0f / l);
 }
 
 /* Particle state */
 typedef struct {
     Vec3 pos;
     Vec3 vel;
-    double weight;
+    float weight;
     int td, fd, ht;          /* grid indices (1-based like MATLAB) */
-    double flight_time;
+    float flight_time;
     int collision_count;
 } Particle;
 
@@ -57,22 +57,22 @@ typedef struct {
     int ftd;                  /* number of theta bins */
     int ffd;                  /* number of phi bins */
     int hd;                   /* number of height bins */
-    double *density;          /* [hd * ftd * ffd] */
-    double *temperature;      /* [ftd * ffd] surface temperature */
-    double *volume;           /* [hd * ftd * ffd] */
-    double *horizon;          /* [ftd * ffd] frozen particles */
+    float *density;          /* [hd * ftd * ffd] */
+    float *temperature;      /* [ftd * ffd] surface temperature */
+    float *volume;           /* [hd * ftd * ffd] */
+    float *horizon;          /* [ftd * ffd] frozen particles */
 } SphericalGrid;
 
 /* Physics parameters */
 typedef struct {
-    double G, M, k_B, mmass, mole;
-    double Radii, ve, lifetime, P;
-    double cross_section, alpha;
-    double dt_step;           /* Verlet time step */
-    double dt_rot;            /* rotation time step = P/ffd */
-    double max_height;
-    double unih;              /* uniform/base height step */
-    double alpha2;            /* exponential grid growth factor */
+    float G, M, k_B, mmass, mole;
+    float Radii, ve, lifetime, P;
+    float cross_section, alpha;
+    float dt_step;           /* Verlet time step */
+    float dt_rot;            /* rotation time step = P/ffd */
+    float max_height;
+    float unih;              /* uniform/base height step */
+    float alpha2;            /* exponential grid growth factor */
     int use_exp_grid;         /* 0=uniform, 1=exponential */
 } PhysicsParams;
 
@@ -80,16 +80,16 @@ typedef struct {
 #define VEL_TABLE_NTEMP 23
 #define VEL_TABLE_NVEL  1000
 typedef struct {
-    double temps[VEL_TABLE_NTEMP];   /* temperature points */
-    double speeds[VEL_TABLE_NTEMP][VEL_TABLE_NVEL]; /* sampled speeds */
+    float temps[VEL_TABLE_NTEMP];   /* temperature points */
+    float speeds[VEL_TABLE_NTEMP][VEL_TABLE_NVEL]; /* sampled speeds */
     int count[VEL_TABLE_NTEMP];      /* valid entries per temp */
 } VelocityTable;
 
 /* Polynomial fit data for collision velocity sampling */
 #define POLY_DEGREE 3
 typedef struct {
-    double coeffs[POLY_DEGREE + 1];  /* polynomial coefficients */
-    double min_v, max_v;
+    float coeffs[POLY_DEGREE + 1];  /* polynomial coefficients */
+    float min_v, max_v;
     int valid;                        /* 1 if enough data */
 } PolyFit;
 
@@ -97,12 +97,12 @@ typedef struct {
 typedef struct {
     int npoint;
     int nface;
-    double (*spot)[3];        /* vertex positions [npoint][3] */
+    float (*spot)[3];        /* vertex positions [npoint][3] */
     int (*facet)[3];          /* face vertex indices [nface][3] */
-    double (*face_normal)[3]; /* face normals [nface][3] */
-    double *face_area;        /* face areas [nface] */
-    double (*loc_xyz)[3];     /* face centroids [nface][3] */
-    double (*dir)[2];         /* face direction (theta, phi) [nface][2] */
+    float (*face_normal)[3]; /* face normals [nface][3] */
+    float *face_area;        /* face areas [nface] */
+    float (*loc_xyz)[3];     /* face centroids [nface][3] */
+    float (*dir)[2];         /* face direction (theta, phi) [nface][2] */
 } Mesh;
 
 #endif /* TYPES_H */
